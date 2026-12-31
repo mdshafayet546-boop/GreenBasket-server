@@ -63,7 +63,9 @@ export const createOrderSchema = z.object({
       deliveryAddress: composedAddress || deliveryAddress,
       paymentMethod,
       notes: pick(b.notes, b.note),
-      ...(items && items.length > 0 ? { items } : {}),
+      // If client provided items but none were valid, keep an empty array so schema
+      // returns a clear validation error instead of silently falling back to server cart.
+      ...(rawItems ? { items: items ?? [] } : {}),
     };
   }, z.object({
     deliveryName: z.string().trim().min(2, "Delivery name is required").max(100, "Delivery name is too long"),

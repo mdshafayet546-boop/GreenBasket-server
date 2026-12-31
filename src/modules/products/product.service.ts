@@ -70,7 +70,20 @@ export const listProducts = async (query: any) => {
   const { page, limit, skip } = getPagination(query.page, query.limit);
   const filter: Record<string, unknown> = {};
 
-  if (query.categoryId) filter.categoryId = toObjectId(query.categoryId, "categoryId");
+  const categoryParam = query.categoryId || query.category;
+  if (categoryParam) {
+    if (mongoose.Types.ObjectId.isValid(categoryParam)) {
+      filter.categoryId = new mongoose.Types.ObjectId(categoryParam);
+    } else {
+      const category = await CategoryModel.findOne({ slug: categoryParam }).select("_id").lean();
+      if (!category) {
+        // Unknown category slug -> no results (do not throw; keeps listing endpoint forgiving)
+        return { items: [], meta: buildPaginationMeta(0, page, limit) };
+      }
+      filter.categoryId = (category as any)._id;
+    }
+  }
+
   if (query.storeId) filter.storeId = toObjectId(query.storeId, "storeId");
   if (query.isAvailable) filter.isAvailable = query.isAvailable === "true";
   if (query.inStock) {
@@ -96,8 +109,16 @@ export const listProducts = async (query: any) => {
     name: "name",
     stock: "stock",
   };
-  const sortField = sortFieldMap[query.sortBy || "createdAt"] || "createdAt";
-  const sortOrder = query.sortOrder === "asc" ? 1 : -1;
+
+  // Support frontend-friendly `sort` values (e.g. price-asc, name-asc, rating, featured).
+  let sortField = sortFieldMap[query.sortBy || "createdAt"] || "createdAt";
+  let sortOrder: 1 | -1 = query.sortOrder === "asc" ? 1 : -1;
+  const sort = String(query.sort || "").trim();
+  if (sort === "price-asc") { sortField = "regularPrice"; sortOrder = 1; }
+  else if (sort === "price-desc") { sortField = "regularPrice"; sortOrder = -1; }
+  else if (sort === "name-asc") { sortField = "name"; sortOrder = 1; }
+  else if (sort === "rating") { sortField = "createdAt"; sortOrder = -1; } // no rating field in schema yet
+  else if (sort === "featured" || sort === "newest") { sortField = "createdAt"; sortOrder = -1; }
 
   const [items, total] = await Promise.all([
     ProductModel.find(filter)

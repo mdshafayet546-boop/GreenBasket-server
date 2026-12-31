@@ -18,6 +18,24 @@ const actor = (req: Request) => ({
 });
 
 export const createOrderHandler = asyncHandler(async (req: Request, res: Response) => {
+  if (process.env.NODE_ENV !== "production") {
+    const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+    const items = Array.isArray(body.items) ? body.items : [];
+    // Safe diagnostic log: no secrets/tokens/cookies; only payload shape.
+    console.info("[orders] createOrder request", {
+      userId: req.user?.id,
+      fields: Object.keys(body),
+      paymentMethod: body.paymentMethod,
+      itemsCount: items.length,
+      itemProductIds: items
+        .slice(0, 10)
+        .map((it) => (it && typeof it === "object" ? String((it as any).productId ?? "") : typeof it)),
+      deliveryNameLen: typeof body.deliveryName === "string" ? body.deliveryName.length : null,
+      contactNumberLen: typeof body.contactNumber === "string" ? body.contactNumber.length : null,
+      deliveryAddressLen: typeof body.deliveryAddress === "string" ? body.deliveryAddress.length : null,
+    });
+  }
+
   const result = await createOrder(req.user!.id, req.body);
   res.status(201).json(ok(result, "Order placed successfully"));
 });

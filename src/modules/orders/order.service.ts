@@ -8,7 +8,13 @@ import { TransactionModel } from "../payments/transaction.model";
 import { OrderModel } from "./order.model";
 
 const toObjectId = (id: string, label = "ID") => {
-  if (!mongoose.Types.ObjectId.isValid(id)) throw new AppError(400, `Invalid ${label}`);
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const safe = String(id ?? "");
+    const hint = safe && !/^[a-fA-F0-9]{24}$/.test(safe)
+      ? " (expected a MongoDB ObjectId)"
+      : "";
+    throw new AppError(400, `Invalid ${label}${safe ? `: ${safe}` : ""}${hint}`);
+  }
   return new mongoose.Types.ObjectId(id);
 };
 
