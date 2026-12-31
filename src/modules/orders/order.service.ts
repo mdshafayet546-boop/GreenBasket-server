@@ -58,6 +58,34 @@ const assertManagerOwnsStore = (actor: { role: string; storeId?: string | null }
   }
 };
 
+const normalizeOrderForClient = (order: any) => {
+  const id = order?._id?.toString?.() ?? order?.id;
+  const customer = order?.customerId && typeof order.customerId === "object" && "name" in order.customerId
+    ? {
+        id: (order.customerId as any)._id?.toString?.() ?? (order.customerId as any).id,
+        name: (order.customerId as any).name,
+        email: (order.customerId as any).email,
+        phone: (order.customerId as any).phone,
+      }
+    : undefined;
+
+  return {
+    ...order,
+    id,
+    total: order?.totalAmount ?? order?.total ?? 0,
+    status: String(order?.orderStatus ?? order?.status ?? "").toUpperCase(),
+    paymentStatus: String(order?.paymentStatus ?? "").toUpperCase(),
+    paymentMethod: String(order?.paymentMethod ?? "").toUpperCase(),
+    shippingAddress: order?.shippingAddress ?? {
+      name: order?.deliveryName ?? "",
+      phone: order?.contactNumber ?? "",
+      address: order?.deliveryAddress ?? "",
+      city: "",
+    },
+    ...(customer ? { user: customer } : {}),
+  };
+};
+
 export const createOrder = async (
   customerId: string,
   payload: {
@@ -210,7 +238,7 @@ export const getMyOrders = async (
     OrderModel.countDocuments(filter),
   ]);
 
-  return { items, meta: buildPaginationMeta(total, page, limit) };
+  return { items: items.map(normalizeOrderForClient), meta: buildPaginationMeta(total, page, limit) };
 };
 
 export const getOrderById = async (
@@ -276,7 +304,7 @@ export const getManagerOrders = async (
     OrderModel.countDocuments(filter),
   ]);
 
-  return { items, meta: buildPaginationMeta(total, page, limit) };
+  return { items: items.map(normalizeOrderForClient), meta: buildPaginationMeta(total, page, limit) };
 };
 
 const allowedTransitions: Record<string, string[]> = {

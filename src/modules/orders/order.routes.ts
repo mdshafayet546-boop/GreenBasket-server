@@ -24,6 +24,7 @@ orderRouter.use(authenticate);
 
 orderRouter.post("/", authorize("customer"), validate(createOrderSchema), createOrderHandler);
 orderRouter.get("/my", authorize("customer"), validate(listOrdersQuerySchema), getMyOrdersHandler);
+orderRouter.get("/my-orders", authorize("customer"), validate(listOrdersQuerySchema), getMyOrdersHandler);
 orderRouter.get(
   "/store",
   authorize("store_manager", "admin"),

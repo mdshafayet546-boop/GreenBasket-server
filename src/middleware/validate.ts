@@ -14,8 +14,31 @@ export const validate = (schema: AnyZodObject) => {
       }) as any;
 
       if (parsed.body !== undefined) req.body = parsed.body;
-      if (parsed.query !== undefined) req.query = parsed.query;
-      if (parsed.params !== undefined) req.params = parsed.params;
+      if (parsed.query !== undefined) {
+        // Express 5 exposes req.query as a getter-only property in some setups.
+        try {
+          (req as any).query = parsed.query;
+        } catch {
+          Object.defineProperty(req, "query", {
+            value: parsed.query,
+            configurable: true,
+            enumerable: true,
+            writable: true,
+          });
+        }
+      }
+      if (parsed.params !== undefined) {
+        try {
+          (req as any).params = parsed.params;
+        } catch {
+          Object.defineProperty(req, "params", {
+            value: parsed.params,
+            configurable: true,
+            enumerable: true,
+            writable: true,
+          });
+        }
+      }
 
       return next();
     } catch (error) {

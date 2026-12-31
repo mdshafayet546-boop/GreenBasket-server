@@ -17,11 +17,13 @@ export const errorHandler = (
   let statusCode = 500;
   let message = "Internal server error";
   let details: unknown;
+  let retryAfterSeconds: number | undefined;
 
   if (err instanceof AppError) {
     statusCode = err.statusCode;
     message = err.message;
     details = err.details;
+    retryAfterSeconds = err.retryAfterSeconds;
   } else if (err instanceof ZodError) {
     statusCode = 400;
     message = "Validation failed";
@@ -63,6 +65,12 @@ export const errorHandler = (
 
   if (details !== undefined && (!env.isProduction || statusCode < 500)) {
     payload.details = details;
+  }
+
+  if (retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+    const seconds = Math.ceil(retryAfterSeconds);
+    res.set("Retry-After", String(seconds));
+    payload.retryAfterSeconds = seconds;
   }
 
   res.status(statusCode).json(payload);

@@ -24,7 +24,10 @@ export const createOrderHandler = asyncHandler(async (req: Request, res: Respons
 
 export const getMyOrdersHandler = asyncHandler(async (req: Request, res: Response) => {
   const result = await getMyOrders(req.user!.id, req.query as any);
-  res.status(200).json(ok(result, "Orders fetched successfully"));
+  res.status(200).json({
+    ...ok(result.items, "Orders fetched successfully"),
+    meta: result.meta,
+  });
 });
 
 export const getOrderByIdHandler = asyncHandler(async (req: Request, res: Response) => {
@@ -34,7 +37,10 @@ export const getOrderByIdHandler = asyncHandler(async (req: Request, res: Respon
 
 export const getManagerOrdersHandler = asyncHandler(async (req: Request, res: Response) => {
   const result = await getManagerOrders(actor(req), req.query as any);
-  res.status(200).json(ok(result, "Store orders fetched successfully"));
+  res.status(200).json({
+    ...ok(result.items, "Store orders fetched successfully"),
+    meta: result.meta,
+  });
 });
 
 export const updateOrderStatusHandler = asyncHandler(async (req: Request, res: Response) => {

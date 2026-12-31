@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -23,12 +23,18 @@ export const authLimiter = rateLimit({
 });
 
 export const aiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 30,
+  windowMs: 10 * 60 * 1000,
+  max: 20,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => {
+    const userId = (req as any).user?.id;
+    if (typeof userId === "string" && userId.length > 0) return `user:${userId}`;
+    return ipKeyGenerator(req.ip ?? "unknown");
+  },
   message: {
     success: false,
-    message: "Too many AI requests. Please wait a moment and try again.",
+    message: "Too many AI chat requests. Please wait a bit and try again.",
+    code: "AI_RATE_LIMITED",
   },
 });
