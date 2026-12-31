@@ -128,7 +128,7 @@ export const getManagerDashboardStats = async (managerId: string, storeId?: stri
 export const getCustomerDashboardStats = async (customerId: string) => {
   const customerObjectId = toObjectId(customerId, "customer ID");
 
-  const [totalOrders, pendingOrders, completedOrders, cancelledOrders, recentOrders, transactions] =
+  const [totalOrders, pendingOrders, completedOrders, cancelledOrders, recentOrders, transactions, spendingAgg] =
     await Promise.all([
       OrderModel.countDocuments({ customerId: customerObjectId }),
       OrderModel.countDocuments({ customerId: customerObjectId, orderStatus: "pending" }),
@@ -144,14 +144,30 @@ export const getCustomerDashboardStats = async (customerId: string) => {
         .sort({ createdAt: -1 })
         .limit(10)
         .lean(),
+      TransactionModel.aggregate([
+        { $match: { customerId: customerObjectId, status: "success" } },
+        { $group: { _id: null, totalSpending: { $sum: "$amount" } } },
+      ]),
     ]);
+
+  const totalSpending = Number(Number(spendingAgg[0]?.totalSpending || 0).toFixed(2));
+
+  const normalizedRecentOrders = recentOrders.map((order: any) => ({
+    ...order,
+    id: order._id?.toString?.() ?? order.id,
+    total: order.totalAmount ?? order.total ?? 0,
+    status: (order.orderStatus ?? order.status ?? "").toString().toUpperCase(),
+    paymentStatus: (order.paymentStatus ?? "").toString().toUpperCase(),
+  }));
 
   return {
     totalOrders,
     pendingOrders,
     completedOrders,
+    deliveredOrders: completedOrders,
     cancelledOrders,
-    recentOrders,
+    totalSpending,
+    recentOrders: normalizedRecentOrders,
     transactions,
   };
 };

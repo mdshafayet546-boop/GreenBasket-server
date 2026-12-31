@@ -24,6 +24,7 @@ const transactionsQuerySchema = z.object({
 });
 
 dashboardRouter.get("/admin", authorize("admin"), adminStatsHandler);
+dashboardRouter.get("/admin/stats", authorize("admin"), adminStatsHandler);
 dashboardRouter.get(
   "/admin/transactions",
   authorize("admin"),
@@ -31,4 +32,6 @@ dashboardRouter.get(
   adminTransactionsHandler
 );
 dashboardRouter.get("/manager", authorize("store_manager"), managerStatsHandler);
+dashboardRouter.get("/manager/stats", authorize("store_manager"), managerStatsHandler);
 dashboardRouter.get("/customer", authorize("customer"), customerStatsHandler);
+dashboardRouter.get("/customer/stats", authorize("customer"), customerStatsHandler);
