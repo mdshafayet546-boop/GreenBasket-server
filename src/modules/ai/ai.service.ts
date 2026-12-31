@@ -3,12 +3,17 @@ import { env } from "../../config/env";
 import { AppError } from "../../utils/http";
 import { ProductModel } from "../products/product.model";
 
+const GEMINI_TIMEOUT_MS = 30_000;
+
 const getModel = () => {
   if (!env.GEMINI_API_KEY) {
     throw new AppError(503, "AI assistant is not configured. Please set GEMINI_API_KEY on the server.");
   }
   const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY);
-  return genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+  return genAI.getGenerativeModel(
+    { model: env.GEMINI_MODEL },
+    { timeout: GEMINI_TIMEOUT_MS }
+  );
 };
 
 const parseRetryAfterSeconds = (error: unknown): number | undefined => {
@@ -159,6 +164,7 @@ export const askGroceryAssistant = async (message: string) => {
         const retryHint = retryAfterSeconds
           ? ` Please retry in about ${retryAfterSeconds} seconds.`
           : " Please wait a moment and try again.";
+        console.warn("Gemini AI quota/rate limit:", { status, retryAfterSeconds, model: env.GEMINI_MODEL });
         throw new AppError(
           429,
           `${getProviderErrorMessage(429)}${retryHint}`,
@@ -167,15 +173,42 @@ export const askGroceryAssistant = async (message: string) => {
         );
       }
 
+      if (status === 400) {
+        console.error("Gemini AI bad request:", { status, message: error.message, model: env.GEMINI_MODEL });
+        throw new AppError(502, "AI provider rejected the request. Please try again or contact support.", {
+          provider: "gemini",
+          providerStatus: status,
+        });
+      }
+
       if (status === 401 || status === 403) {
-        console.error("Gemini AI auth/config error:", error.message);
-        throw new AppError(503, "AI assistant is temporarily unavailable due to a configuration issue.");
+        console.error("Gemini AI auth/config error:", { status, message: error.message, model: env.GEMINI_MODEL });
+        throw new AppError(503, "AI assistant is temporarily unavailable due to a server configuration issue.");
+      }
+
+      if (status === 404) {
+        console.error("Gemini AI model not found or unsupported:", {
+          status,
+          message: error.message,
+          model: env.GEMINI_MODEL,
+        });
+        throw new AppError(
+          503,
+          "AI assistant model is unavailable or misconfigured on the server. Please contact support.",
+          { provider: "gemini", providerStatus: status, model: env.GEMINI_MODEL }
+        );
+      }
+
+      if (status === 408 || status === 504) {
+        console.error("Gemini AI timeout/upstream timeout:", { status, message: error.message, model: env.GEMINI_MODEL });
+        throw new AppError(504, "The AI provider took too long to respond. Please try again.");
       }
 
       if (status === 503) {
         const retryHint = retryAfterSeconds
           ? ` Please retry in about ${retryAfterSeconds} seconds.`
           : " Please try again shortly.";
+        console.error("Gemini AI provider overloaded:", { status, retryAfterSeconds, message: error.message });
         throw new AppError(
           503,
           `${getProviderErrorMessage(503)}${retryHint}`,
@@ -184,16 +217,40 @@ export const askGroceryAssistant = async (message: string) => {
         );
       }
 
-      console.error("Gemini AI provider error:", { status, message: error.message });
-      throw new AppError(502, getProviderErrorMessage(status), { provider: "gemini", providerStatus: status });
+      console.error("Gemini AI provider error:", { status, message: error.message, model: env.GEMINI_MODEL });
+      const retryHint = retryAfterSeconds ? ` Please retry in about ${retryAfterSeconds} seconds.` : "";
+      throw new AppError(
+        502,
+        `AI provider request failed.${retryHint || " Please try again later."}`,
+        { provider: "gemini", providerStatus: status },
+        { retryAfterSeconds }
+      );
     }
 
     const messageText = String(error?.message || "");
-    if (messageText.includes("429") || messageText.toLowerCase().includes("quota") || messageText.toLowerCase().includes("rate limit")) {
+    const lower = messageText.toLowerCase();
+    const isTimeout =
+      error?.name === "AbortError" ||
+      lower.includes("aborted") ||
+      lower.includes("timeout") ||
+      lower.includes("timed out");
+
+    if (isTimeout) {
+      console.error("Gemini AI request timed out:", { message: messageText, model: env.GEMINI_MODEL });
+      throw new AppError(504, "The AI provider took too long to respond. Please try again.");
+    }
+
+    if (lower.includes("fetch failed") || lower.includes("network") || lower.includes("enotfound") || lower.includes("econn")) {
+      console.error("Gemini AI network error:", { message: messageText, model: env.GEMINI_MODEL });
+      throw new AppError(502, "Could not reach the AI provider. Please try again later.");
+    }
+
+    if (messageText.includes("429") || lower.includes("quota") || lower.includes("rate limit")) {
       const retryAfterSeconds = parseRetryAfterSeconds(error);
       const retryHint = retryAfterSeconds
         ? ` Please retry in about ${retryAfterSeconds} seconds.`
         : " Please wait a moment and try again.";
+      console.warn("Gemini AI quota/rate limit (untyped error):", { message: messageText, retryAfterSeconds });
       throw new AppError(
         429,
         `${getProviderErrorMessage(429)}${retryHint}`,
@@ -201,12 +258,16 @@ export const askGroceryAssistant = async (message: string) => {
         { retryAfterSeconds }
       );
     }
-    if (messageText.toLowerCase().includes("api key") || messageText.includes("401") || messageText.includes("403")) {
-      console.error("Gemini AI configuration error:", error?.message || error);
-      throw new AppError(503, "AI assistant is temporarily unavailable due to a configuration issue.");
+    if (lower.includes("api key") || messageText.includes("401") || messageText.includes("403")) {
+      console.error("Gemini AI configuration error:", { message: messageText, model: env.GEMINI_MODEL });
+      throw new AppError(503, "AI assistant is temporarily unavailable due to a server configuration issue.");
     }
 
-    console.error("Gemini AI error:", error);
+    console.error("Gemini AI unexpected error:", {
+      name: error?.name,
+      message: messageText,
+      model: env.GEMINI_MODEL,
+    });
     throw new AppError(502, "AI assistant is currently unavailable. Please try again later.");
   }
 };

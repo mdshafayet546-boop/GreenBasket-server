@@ -16,6 +16,7 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional().default(""),
 
   GEMINI_API_KEY: z.string().optional().default(""),
+  GEMINI_MODEL: z.string().optional().default("gemini-3.5-flash-lite"),
 
   SSLCOMMERZ_STORE_ID: z.string().optional().default(""),
   SSLCOMMERZ_STORE_PASSWORD: z.string().optional().default(""),
