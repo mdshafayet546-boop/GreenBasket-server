@@ -52,12 +52,15 @@ export const listProductsQuerySchema = z.object({
     page: z.coerce.number().int().positive().optional(),
     limit: z.coerce.number().int().positive().max(100).optional(),
     search: z.string().trim().optional(),
+    category: z.string().trim().optional(),
     categoryId: z.string().optional(),
     storeId: z.string().optional(),
     minPrice: z.coerce.number().min(0).optional(),
     maxPrice: z.coerce.number().min(0).optional(),
     isAvailable: z.enum(["true", "false"]).optional(),
     inStock: z.enum(["true", "false"]).optional(),
+    featured: z.enum(["true", "false"]).optional(),
+    sort: z.string().trim().optional(),
     sortBy: z
       .enum(["createdAt", "price", "name", "stock"])
       .optional()

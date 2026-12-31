@@ -94,15 +94,46 @@ export const createOrder = async (
     deliveryAddress: string;
     paymentMethod: "cod" | "sslcommerz";
     notes?: string;
+    items?: Array<{ productId: string; quantity: number }>;
   }
 ) => {
   const cart = await CartModel.findOne({ customerId: toObjectId(customerId, "customer ID") });
-  if (!cart || cart.items.length === 0) {
-    throw new AppError(400, "Your cart is empty");
+
+  // Prefer server cart (source of truth). Fall back to validated client-provided items
+  // (productId + quantity only) when the server cart is empty (e.g. localStorage cart UI).
+  const rawSourceItems: Array<{ productId: unknown; quantity: number; nameSnapshot?: string }> =
+    cart && cart.items.length > 0
+      ? (cart.items as any[]).map((i: any) => ({
+          productId: i.productId,
+          quantity: i.quantity,
+          nameSnapshot: i.nameSnapshot,
+        }))
+      : (payload.items || []).map((i) => ({
+          productId: i.productId,
+          quantity: i.quantity,
+        }));
+
+  // Merge duplicate product IDs (defensive; server cart is already normalized).
+  const merged = new Map<string, { productId: unknown; quantity: number; nameSnapshot?: string }>();
+  for (const item of rawSourceItems) {
+    const key = String(item.productId);
+    const existing = merged.get(key);
+    if (existing) {
+      existing.quantity += item.quantity;
+    } else {
+      merged.set(key, { ...item });
+    }
+  }
+  const sourceItems = Array.from(merged.values());
+
+  if (sourceItems.length === 0) {
+    throw new AppError(400, "Your cart is empty. Please add products before placing an order.");
   }
 
-  // Validate all products and compute totals from DB (never trust cart snapshots for price)
-  const productIds = cart.items.map((i: any) => i.productId);
+  // Validate all products and compute totals from DB (never trust client-submitted prices/totals)
+  const productIds = sourceItems.map((i) =>
+    toObjectId(String(i.productId), "product ID")
+  );
   const products = await ProductModel.find({ _id: { $in: productIds } }).lean();
   const productMap = new Map(products.map((p: any) => [p._id.toString(), p]));
 
@@ -110,9 +141,11 @@ export const createOrder = async (
   const orderItems: any[] = [];
   let storeId: string | null = null;
 
-  for (const item of cart.items as any[]) {
-    const product: any = productMap.get(item.productId.toString());
-    if (!product) throw new AppError(400, `Product not found in cart: ${item.nameSnapshot}`);
+  for (const item of sourceItems) {
+    const product: any = productMap.get(String(item.productId));
+    if (!product) {
+      throw new AppError(400, `Product not found: ${item.nameSnapshot || String(item.productId)}`);
+    }
     if (!product.isAvailable) throw new AppError(400, `${product.name} is not available`);
     if (product.stock < item.quantity) {
       throw new AppError(400, `Insufficient stock for ${product.name}. Available: ${product.stock}`);
@@ -206,7 +239,7 @@ export const createOrder = async (
     await order.save(session ? { session } : undefined);
 
     // For COD, clear cart immediately (order placed). For SSLCommerz clear after payment success.
-    if (payload.paymentMethod === "cod") {
+    if (payload.paymentMethod === "cod" && cart) {
       cart.items = [] as any;
       cart.subtotal = 0;
       cart.totalItems = 0;
