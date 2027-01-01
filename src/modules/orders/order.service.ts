@@ -260,17 +260,28 @@ export const createOrder = async (
 
 export const getMyOrders = async (
   customerId: string,
-  query: { page?: number; limit?: number; status?: string; paymentStatus?: string }
+  query: { page?: number; limit?: number; status?: string; paymentStatus?: string; q?: string; sort?: "newest" | "oldest" }
 ) => {
   const { page, limit, skip } = getPagination(query.page, query.limit);
   const filter: Record<string, unknown> = { customerId: toObjectId(customerId, "customer ID") };
   if (query.status) filter.orderStatus = query.status;
   if (query.paymentStatus) filter.paymentStatus = query.paymentStatus;
+  if (query.q) {
+    const q = String(query.q).trim();
+    const safe = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.$or = [
+      { orderNumber: { $regex: safe, $options: "i" } },
+      // Allow pasting the full Mongo id (no partial regex on ObjectId needed)
+      ...(mongoose.Types.ObjectId.isValid(q) ? [{ _id: new mongoose.Types.ObjectId(q) }] : []),
+    ];
+  }
+
+  const sort = query.sort === "oldest" ? { createdAt: 1 as const } : { createdAt: -1 as const };
 
   const [items, total] = await Promise.all([
     OrderModel.find(filter)
       .populate("storeId", "name")
-      .sort({ createdAt: -1 })
+      .sort(sort)
       .skip(skip)
       .limit(limit)
       .lean(),
@@ -310,12 +321,12 @@ export const getOrderById = async (
   }
 
   // admin can access all
-  return order;
+  return normalizeOrderForClient(order);
 };
 
 export const getManagerOrders = async (
   actor: { id: string; role: string; storeId?: string | null },
-  query: { page?: number; limit?: number; status?: string; paymentStatus?: string }
+  query: { page?: number; limit?: number; status?: string; paymentStatus?: string; q?: string; sort?: "newest" | "oldest" }
 ) => {
   if (actor.role !== "store_manager" && actor.role !== "admin") {
     throw new AppError(403, "Forbidden");
@@ -331,12 +342,22 @@ export const getManagerOrders = async (
 
   if (query.status) filter.orderStatus = query.status;
   if (query.paymentStatus) filter.paymentStatus = query.paymentStatus;
+  if (query.q) {
+    const q = String(query.q).trim();
+    const safe = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.$or = [
+      { orderNumber: { $regex: safe, $options: "i" } },
+      ...(mongoose.Types.ObjectId.isValid(q) ? [{ _id: new mongoose.Types.ObjectId(q) }] : []),
+    ];
+  }
+
+  const sort = query.sort === "oldest" ? { createdAt: 1 as const } : { createdAt: -1 as const };
 
   const [items, total] = await Promise.all([
     OrderModel.find(filter)
       .populate("customerId", "name email phone")
       .populate("storeId", "name")
-      .sort({ createdAt: -1 })
+      .sort(sort)
       .skip(skip)
       .limit(limit)
       .lean(),

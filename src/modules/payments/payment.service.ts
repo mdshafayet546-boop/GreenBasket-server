@@ -124,22 +124,98 @@ export const initiateSSLCommerzPayment = async (orderId: string, customerId: str
   };
 };
 
-const validateWithGateway = async (valId: string, tranId: string, amount: number) => {
+const validateWithGateway = async (valId: string) => {
   const sslcz = getSSLCommerzClient();
-  // sslcommerz-lts validate takes (data, callback?) in some versions; but also has validate()
-  // Common signature: sslcz.validate({ val_id: valId })
-  const validation = await sslcz.validate({ val_id: valId });
-  return validation;
+  // sslcommerz-lts: sslcz.validate({ val_id })
+  return sslcz.validate({ val_id: valId });
+};
+
+const queryTransactionByTranId = async (tranId: string) => {
+  const sslcz = getSSLCommerzClient();
+  // sslcommerz-lts: sslcz.transactionQueryByTransactionId({ tran_id })
+  return sslcz.transactionQueryByTransactionId({ tran_id: tranId });
+};
+
+const normalizeGatewayStatus = (status: unknown) => String(status || "").trim().toUpperCase();
+
+const isGatewaySuccessStatus = (status: string) => status === "VALID" || status === "VALIDATED";
+const isGatewayFailedStatus = (status: string) => status === "FAILED";
+const isGatewayCancelledStatus = (status: string) => status === "CANCELLED" || status === "EXPIRED";
+
+const extractGatewayRecord = (response: any): any => {
+  if (!response) return null;
+  if (Array.isArray(response?.element) && response.element.length > 0) return response.element[0];
+  if (Array.isArray(response?.data) && response.data.length > 0) return response.data[0];
+  if (response?.element && typeof response.element === "object") return response.element;
+  return response;
+};
+
+const verifyGatewayTransaction = async (args: { tranId: string; valId?: string; expectedAmount: number }) => {
+  const { tranId, valId, expectedAmount } = args;
+
+  // Prefer validation API when val_id is present (authoritative for completed card/mobile payments).
+  if (valId) {
+    const validation = await validateWithGateway(valId);
+    const record = extractGatewayRecord(validation);
+    const status = normalizeGatewayStatus(record?.status);
+    const recordTranId = String(record?.tran_id || "").trim();
+    const recordValId = String(record?.val_id || "").trim();
+    const amount = Number(record?.amount);
+    const currency = normalizeGatewayStatus(record?.currency || "BDT");
+
+    if (recordTranId && recordTranId !== tranId) {
+      throw new AppError(400, "Gateway verification tran_id mismatch");
+    }
+    if (recordValId && recordValId !== valId) {
+      // Some responses omit val_id; only reject when explicitly mismatched.
+      throw new AppError(400, "Gateway verification val_id mismatch");
+    }
+    if (Number.isFinite(amount) && Math.abs(amount - expectedAmount) > 0.01) {
+      throw new AppError(400, "Gateway verification amount mismatch");
+    }
+    if (currency && currency !== "BDT") {
+      throw new AppError(400, "Gateway verification currency mismatch");
+    }
+    return { status, record, source: "validation" as const };
+  }
+
+  // Fallback: transaction query by tran_id (server-to-server with store credentials).
+  const query = await queryTransactionByTranId(tranId);
+  const record = extractGatewayRecord(query);
+  const status = normalizeGatewayStatus(record?.status);
+  const recordTranId = String(record?.tran_id || "").trim();
+  const amount = Number(record?.amount);
+  const currency = normalizeGatewayStatus(record?.currency || "BDT");
+
+  // If SSLCommerz cannot confirm this tran_id, do not trust the public callback.
+  if (!record || (recordTranId && recordTranId !== tranId)) {
+    throw new AppError(409, "Unable to verify transaction with SSLCommerz");
+  }
+  if (recordTranId && recordTranId !== tranId) {
+    throw new AppError(400, "Gateway verification tran_id mismatch");
+  }
+  if (Number.isFinite(amount) && Math.abs(amount - expectedAmount) > 0.01) {
+    throw new AppError(400, "Gateway verification amount mismatch");
+  }
+  if (currency && currency !== "BDT") {
+    throw new AppError(400, "Gateway verification currency mismatch");
+  }
+
+  return { status, record, source: "transaction_query" as const };
 };
 
 export const handleSSLCommerzSuccess = async (payload: any) => {
-  const tranId = payload?.tran_id;
-  const valId = payload?.val_id;
+  const tranId = String(payload?.tran_id || "").trim();
+  const valId = String(payload?.val_id || "").trim();
 
   if (!tranId) throw new AppError(400, "Missing tran_id in payment callback");
+  if (!valId) throw new AppError(400, "Missing val_id in payment callback");
 
   const transaction = await TransactionModel.findOne({ tranId });
   if (!transaction) throw new AppError(404, "Transaction not found");
+  if (transaction.paymentMethod !== "sslcommerz") {
+    throw new AppError(400, "Transaction is not an SSLCommerz payment");
+  }
 
   const order = await OrderModel.findById(transaction.orderId);
   if (!order) throw new AppError(404, "Order not found for transaction");
@@ -149,131 +225,214 @@ export const handleSSLCommerzSuccess = async (payload: any) => {
     return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: true };
   }
 
-  // Verify with SSLCommerz server
-  if (!valId) {
-    throw new AppError(400, "Missing val_id in payment callback");
+  // Do not revive an order that was already cancelled/failed (stock may have been restored).
+  if (order.orderStatus === "cancelled" || transaction.status === "failed" || transaction.status === "cancelled") {
+    throw new AppError(409, "Payment cannot be marked successful because the order/transaction is already cancelled");
   }
 
-  const validation = await validateWithGateway(valId, tranId, transaction.amount);
-
-  const validStatuses = ["VALID", "VALIDATED"];
-  const status = String(validation?.status || "").toUpperCase();
-  const validatedTranId = validation?.tran_id;
-  const validatedAmount = Number(validation?.amount);
-  const currency = String(validation?.currency || "BDT").toUpperCase();
-
-  if (!validStatuses.includes(status)) {
+  // Verify with SSLCommerz server before mutating state.
+  const verification = await verifyGatewayTransaction({ tranId, valId, expectedAmount: transaction.amount });
+  const status = verification.status;
+  if (!isGatewaySuccessStatus(status)) {
     throw new AppError(400, `Payment validation failed with status: ${status || "UNKNOWN"}`);
   }
-  if (validatedTranId !== tranId) {
-    throw new AppError(400, "Transaction ID mismatch during validation");
+  const validation = verification.record;
+
+  // Re-read for idempotency in case of duplicate/concurrent callbacks.
+  const freshTransaction = await TransactionModel.findById(transaction._id);
+  const freshOrder = await OrderModel.findById(order._id);
+  if (!freshTransaction || !freshOrder) throw new AppError(404, "Order/transaction not found during verification");
+  if (freshTransaction.status === "success" && freshOrder.paymentStatus === "paid") {
+    return { order: freshOrder.toObject(), transaction: freshTransaction.toObject(), alreadyProcessed: true };
   }
-  if (Number.isFinite(validatedAmount) && Math.abs(validatedAmount - transaction.amount) > 0.01) {
-    throw new AppError(400, "Payment amount mismatch during validation");
-  }
-  if (currency !== "BDT") {
-    throw new AppError(400, "Payment currency mismatch during validation");
+  if (freshOrder.orderStatus === "cancelled" || freshTransaction.status === "failed" || freshTransaction.status === "cancelled") {
+    throw new AppError(409, "Payment cannot be marked successful because the order/transaction is already cancelled");
   }
 
-  // Prevent duplicate processing / stale replays
-  if (transaction.status === "success") {
-    return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: true };
-  }
-
-  transaction.status = "success";
-  transaction.valId = valId;
-  transaction.paidAt = new Date();
-  transaction.gatewayResponse = {
-    ...(transaction.gatewayResponse || {}),
+  freshTransaction.status = "success";
+  freshTransaction.valId = valId;
+  freshTransaction.paidAt = new Date();
+  freshTransaction.gatewayResponse = {
+    ...(freshTransaction.gatewayResponse || {}),
     callback: payload,
     validation,
   } as any;
-  await transaction.save();
+  await freshTransaction.save();
 
-  order.paymentStatus = "paid";
-  if (order.orderStatus === "pending") {
-    order.orderStatus = "confirmed";
+  freshOrder.paymentStatus = "paid";
+  if (freshOrder.orderStatus === "pending") {
+    freshOrder.orderStatus = "confirmed";
   }
-  await order.save();
+  await freshOrder.save();
 
   // Clear cart only after successful verified payment
-  await clearCustomerCart(order.customerId.toString());
+  await clearCustomerCart(freshOrder.customerId.toString());
 
-  return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: false };
+  return { order: freshOrder.toObject(), transaction: freshTransaction.toObject(), alreadyProcessed: false };
 };
 
 export const handleSSLCommerzFail = async (payload: any) => {
-  const tranId = payload?.tran_id;
+  const tranId = String(payload?.tran_id || "").trim();
+  const valId = String(payload?.val_id || "").trim() || undefined;
   if (!tranId) throw new AppError(400, "Missing tran_id in payment callback");
 
   const transaction = await TransactionModel.findOne({ tranId });
   if (!transaction) throw new AppError(404, "Transaction not found");
+  if (transaction.paymentMethod !== "sslcommerz") {
+    throw new AppError(400, "Transaction is not an SSLCommerz payment");
+  }
   const order = await OrderModel.findById(transaction.orderId);
   if (!order) throw new AppError(404, "Order not found");
 
-  if (transaction.status === "success") {
+  // Idempotent: never downgrade a successful payment.
+  if (transaction.status === "success" || order.paymentStatus === "paid") {
+    return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: true };
+  }
+  // Idempotent duplicate callback.
+  if (transaction.status === "failed" && order.orderStatus === "cancelled") {
     return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: true };
   }
 
-  transaction.status = "failed";
-  transaction.gatewayResponse = { ...(transaction.gatewayResponse || {}), failCallback: payload } as any;
-  await transaction.save();
+  // Never trust a public fail callback by tran_id alone. Verify server-side with SSLCommerz.
+  let verification: { status: string; record: any; source: "validation" | "transaction_query" } | null = null;
+  try {
+    verification = await verifyGatewayTransaction({ tranId, valId, expectedAmount: transaction.amount });
+  } catch (error) {
+    console.error("[payments] fail callback verification unavailable", { tranId, message: (error as any)?.message });
+    return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: false, ignored: true, reason: "verification_unavailable" };
+  }
 
-  // Restore stock because order was reserved at creation
-  if (order.orderStatus !== "cancelled") {
+  if (isGatewaySuccessStatus(verification.status)) {
+    // Do not cancel a transaction that gateway reports as successful/validated.
+    return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: false, ignored: true, reason: "gateway_reports_success" };
+  }
+  if (!isGatewayFailedStatus(verification.status) && !isGatewayCancelledStatus(verification.status)) {
+    // Unknown/unverified state (e.g. INITIATED/PENDING) — do not mutate.
+    return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: false, ignored: true, reason: "unconfirmed_gateway_status" };
+  }
+
+  // Conditional/idempotent update: only mark failed/cancelled if not already successful/paid.
+  const now = new Date();
+  const txUpdate = await TransactionModel.updateOne(
+    { _id: transaction._id, status: { $nin: ["success"] } },
+    {
+      $set: {
+        status: "failed",
+        gatewayResponse: { ...(transaction.gatewayResponse || {}), failCallback: payload, verification: verification.record, verifiedBy: verification.source, verifiedAt: now } as any,
+      },
+    }
+  );
+
+  // Restore stock only when we actually transition the order out of a non-cancelled state.
+  const orderUpdate = await OrderModel.updateOne(
+    { _id: order._id, orderStatus: { $ne: "cancelled" }, paymentStatus: { $ne: "paid" } },
+    {
+      $set: {
+        paymentStatus: "failed",
+        orderStatus: "cancelled",
+        cancelReason: order.cancelReason || "Payment failed",
+      },
+    }
+  );
+
+  if (orderUpdate.modifiedCount > 0) {
     await restoreStockForOrder(order);
   }
 
-  order.paymentStatus = "failed";
-  order.orderStatus = "cancelled";
-  order.cancelReason = "Payment failed";
-  await order.save();
-
-  return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: false };
+  const freshOrder = await OrderModel.findById(order._id);
+  const freshTx = await TransactionModel.findById(transaction._id);
+  return { order: (freshOrder || order).toObject(), transaction: (freshTx || transaction).toObject(), alreadyProcessed: txUpdate.modifiedCount === 0 && orderUpdate.modifiedCount === 0 };
 };
 
 export const handleSSLCommerzCancel = async (payload: any) => {
-  const tranId = payload?.tran_id;
+  const tranId = String(payload?.tran_id || "").trim();
+  const valId = String(payload?.val_id || "").trim() || undefined;
   if (!tranId) throw new AppError(400, "Missing tran_id in payment callback");
 
   const transaction = await TransactionModel.findOne({ tranId });
   if (!transaction) throw new AppError(404, "Transaction not found");
+  if (transaction.paymentMethod !== "sslcommerz") {
+    throw new AppError(400, "Transaction is not an SSLCommerz payment");
+  }
   const order = await OrderModel.findById(transaction.orderId);
   if (!order) throw new AppError(404, "Order not found");
 
-  if (transaction.status === "success") {
+  // Idempotent: never downgrade a successful payment.
+  if (transaction.status === "success" || order.paymentStatus === "paid") {
+    return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: true };
+  }
+  // Idempotent duplicate callback.
+  if (transaction.status === "cancelled" && order.orderStatus === "cancelled") {
     return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: true };
   }
 
-  transaction.status = "cancelled";
-  transaction.gatewayResponse = { ...(transaction.gatewayResponse || {}), cancelCallback: payload } as any;
-  await transaction.save();
+  // Never trust a public cancel callback by tran_id alone. Verify server-side with SSLCommerz.
+  let verification: { status: string; record: any; source: "validation" | "transaction_query" } | null = null;
+  try {
+    verification = await verifyGatewayTransaction({ tranId, valId, expectedAmount: transaction.amount });
+  } catch (error) {
+    console.error("[payments] cancel callback verification unavailable", { tranId, message: (error as any)?.message });
+    return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: false, ignored: true, reason: "verification_unavailable" };
+  }
 
-  if (order.orderStatus !== "cancelled") {
+  if (isGatewaySuccessStatus(verification.status)) {
+    // Do not cancel a transaction that gateway reports as successful/validated.
+    return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: false, ignored: true, reason: "gateway_reports_success" };
+  }
+  if (!isGatewayCancelledStatus(verification.status) && !isGatewayFailedStatus(verification.status)) {
+    // Unknown/unverified state (e.g. INITIATED/PENDING) — do not mutate.
+    return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: false, ignored: true, reason: "unconfirmed_gateway_status" };
+  }
+
+  // Conditional/idempotent update: only mark cancelled if not already successful/paid.
+  const now = new Date();
+  const txUpdate = await TransactionModel.updateOne(
+    { _id: transaction._id, status: { $nin: ["success"] } },
+    {
+      $set: {
+        status: "cancelled",
+        gatewayResponse: { ...(transaction.gatewayResponse || {}), cancelCallback: payload, verification: verification.record, verifiedBy: verification.source, verifiedAt: now } as any,
+      },
+    }
+  );
+
+  // Restore stock only when we actually transition the order out of a non-cancelled state.
+  const orderUpdate = await OrderModel.updateOne(
+    { _id: order._id, orderStatus: { $ne: "cancelled" }, paymentStatus: { $ne: "paid" } },
+    {
+      $set: {
+        paymentStatus: "cancelled",
+        orderStatus: "cancelled",
+        cancelReason: order.cancelReason || "Payment cancelled by customer",
+      },
+    }
+  );
+
+  if (orderUpdate.modifiedCount > 0) {
     await restoreStockForOrder(order);
   }
 
-  order.paymentStatus = "cancelled";
-  order.orderStatus = "cancelled";
-  order.cancelReason = "Payment cancelled by customer";
-  await order.save();
-
-  return { order: order.toObject(), transaction: transaction.toObject(), alreadyProcessed: false };
+  const freshOrder = await OrderModel.findById(order._id);
+  const freshTx = await TransactionModel.findById(transaction._id);
+  return { order: (freshOrder || order).toObject(), transaction: (freshTx || transaction).toObject(), alreadyProcessed: txUpdate.modifiedCount === 0 && orderUpdate.modifiedCount === 0 };
 };
 
 export const handleSSLCommerzIPN = async (payload: any) => {
-  // IPN is server-to-server. Verify same as success.
-  const tranId = payload?.tran_id;
-  const valId = payload?.val_id;
+  // IPN is server-to-server. Always verify via SSLCommerz APIs before mutating.
+  const tranId = String(payload?.tran_id || "").trim();
+  const valId = String(payload?.val_id || "").trim();
   if (!tranId) throw new AppError(400, "Missing tran_id in IPN payload");
 
   const transaction = await TransactionModel.findOne({ tranId });
   if (!transaction) throw new AppError(404, "Transaction not found");
-
   if (transaction.status === "success") {
     return { message: "Already processed", tranId };
   }
 
-  // Reuse success flow for verification
-  return handleSSLCommerzSuccess(payload);
+  const status = String(payload?.status || "").toUpperCase();
+  if (status === "FAILED") return handleSSLCommerzFail({ ...payload, tran_id: tranId, val_id: valId || undefined });
+  if (status === "CANCELLED" || status === "EXPIRED") return handleSSLCommerzCancel({ ...payload, tran_id: tranId, val_id: valId || undefined });
+
+  if (!valId) throw new AppError(400, "Invalid IPN: val_id is required for success validation");
+  return handleSSLCommerzSuccess({ ...payload, tran_id: tranId, val_id: valId });
 };

@@ -111,6 +111,8 @@ export const listOrdersQuerySchema = z.object({
       ])
       .optional(),
     paymentStatus: z.enum(["unpaid", "pending", "paid", "failed", "cancelled", "refunded"]).optional(),
+    q: z.string().trim().max(80).optional(),
+    sort: z.enum(["newest", "oldest"]).optional(),
   }),
 });
 

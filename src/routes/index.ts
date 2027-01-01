@@ -8,6 +8,7 @@ import { orderRouter } from "../modules/orders/order.routes.js";
 import { paymentRouter } from "../modules/payments/payment.routes.js";
 import { dashboardRouter } from "../modules/dashboard/dashboard.routes.js";
 import { aiRouter } from "../modules/ai/ai.routes.js";
+import { wishlistRouter } from "../modules/wishlist/wishlist.routes.js";
 
 export const apiRouter = Router();
 
@@ -28,6 +29,7 @@ apiRouter.get("/", (_req, res) => {
         "/api/payments",
         "/api/dashboard",
         "/api/ai",
+        "/api/wishlist",
       ],
     },
   });
@@ -42,3 +44,4 @@ apiRouter.use("/orders", orderRouter);
 apiRouter.use("/payments", paymentRouter);
 apiRouter.use("/dashboard", dashboardRouter);
 apiRouter.use("/ai", aiRouter);
+apiRouter.use("/wishlist", wishlistRouter);
