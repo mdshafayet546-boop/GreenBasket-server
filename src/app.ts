@@ -25,20 +25,34 @@ export const createApp = () => {
     })
   );
 
-  app.use(
-    cors({
-      origin: (origin, callback) => {
-        // Allow non-browser clients (no origin) and configured origins
-        if (!origin || env.corsOrigins.includes(origin)) {
-          return callback(null, true);
-        }
-        return callback(new Error(`CORS blocked for origin: ${origin}`));
-      },
-      credentials: true,
-      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "Cookie"],
-    })
-  );
+  const corsMiddleware = cors({
+    origin: (origin, callback) => {
+      // Allow non-browser clients (no origin) and configured origins
+      if (!origin || env.corsOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "Cookie"],
+  });
+
+  // SSLCommerz redirects the customer's browser to these public callbacks as a
+  // cross-origin form POST carrying the gateway's own Origin header. A top-level
+  // form navigation is not a CORS request, but rejecting the Origin here would
+  // throw before the payment handler ever runs (HTTP 500). Exempt only these
+  // exact paths (optional trailing slash) from the allowlist rejection: every
+  // other route still goes through the strict CORS middleware defined above
+  // unchanged, no wildcard origin is ever echoed, and the callbacks remain
+  // protected by server-side SSLCommerz verification in payment.service.ts.
+  const isPublicPaymentCallback = (pathname: string) =>
+    /^\/api\/payments\/(success|fail|cancel|ipn)\/?$/.test(pathname);
+
+  app.use((req, res, next) => {
+    if (isPublicPaymentCallback(req.path)) return next();
+    corsMiddleware(req, res, next);
+  });
 
   // Better Auth handler (must be before express.json())
   app.all("/api/auth/*splat", toNodeHandler(getAuth()));
