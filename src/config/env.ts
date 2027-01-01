@@ -65,13 +65,24 @@ const trustedOrigins = raw.BETTER_AUTH_TRUSTED_ORIGINS.split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+// Loopback origins used by the local frontend (`npm run dev` on port 3000).
+// They are always allowed *in addition to* every configured origin, so a local
+// client can reach any deployment of this API (dev, preview or production)
+// without editing environment variables. These are machine-local, non-routable
+// origins: adding them never removes a configured production/preview origin and
+// does not change authentication, authorization or cookie settings. Requests
+// still only ever echo a concrete allowed origin — never "*".
+const devOrigins = ["http://localhost:3000", "http://127.0.0.1:3000"];
+const withDevOrigins = (origins: string[]) => Array.from(new Set([...origins, ...devOrigins]));
+
 export const env = {
   ...raw,
-  corsOrigins: corsOrigins.length > 0 ? corsOrigins : [raw.CLIENT_URL],
-  trustedOrigins:
+  corsOrigins: withDevOrigins(corsOrigins.length > 0 ? corsOrigins : [raw.CLIENT_URL]),
+  trustedOrigins: withDevOrigins(
     trustedOrigins.length > 0
       ? trustedOrigins
-      : Array.from(new Set([raw.CLIENT_URL, ...corsOrigins])),
+      : Array.from(new Set([raw.CLIENT_URL, ...corsOrigins]))
+  ),
   isProduction: raw.NODE_ENV === "production",
   isTest: raw.NODE_ENV === "test",
   sslCommerzIsLive: raw.SSLCOMMERZ_IS_LIVE === "true",
