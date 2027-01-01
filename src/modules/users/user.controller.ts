@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { ok } from "../../utils/http";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { ok } from "../../utils/http.js";
 import {
   getCurrentUser,
   listManagers,
@@ -9,7 +9,7 @@ import {
   registerUser,
   setManagerActivation,
   updateCurrentUserProfile,
-} from "./user.service";
+} from "./user.service.js";
 
 const pipeAuthResponse = async (authResponse: globalThis.Response, res: Response) => {
   authResponse.headers.forEach((value, key) => {

@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
-import { AppError } from "../../utils/http";
-import { buildPaginationMeta, getPagination } from "../../utils/pagination";
-import { UserModel } from "../users/user.model";
-import { StoreModel } from "./store.model";
+import { AppError } from "../../utils/http.js";
+import { buildPaginationMeta, getPagination } from "../../utils/pagination.js";
+import { UserModel } from "../users/user.model.js";
+import { StoreModel } from "./store.model.js";
 
 const toObjectId = (id: string, label = "ID") => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -82,6 +82,26 @@ export const getStoreById = async (id: string) => {
     .populate("ownerManagerId", "name email role phone")
     .lean();
   if (!store) throw new AppError(404, "Store not found");
+  return store;
+};
+
+export const getMyStore = async (managerId: string, storeId?: string | null) => {
+  if (!storeId) {
+    throw new AppError(404, "No store is assigned to this manager account");
+  }
+
+  const store = await StoreModel.findById(toObjectId(storeId, "store ID"))
+    .populate("ownerManagerId", "name email role phone")
+    .lean();
+  if (!store) throw new AppError(404, "Store not found");
+
+  const ownerId = store.ownerManagerId && typeof store.ownerManagerId === "object"
+    ? String((store.ownerManagerId as { _id?: unknown })._id ?? "")
+    : String(store.ownerManagerId ?? "");
+  if (ownerId !== managerId) {
+    throw new AppError(403, "You can only access your assigned store");
+  }
+
   return store;
 };
 

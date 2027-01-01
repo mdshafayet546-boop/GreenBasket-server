@@ -1,15 +1,16 @@
 import { Request, Response } from "express";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { ok } from "../../utils/http";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { ok } from "../../utils/http.js";
 import {
   assignManagerToStore,
   createStore,
   deleteStore,
+  getMyStore,
   getStoreById,
   listStores,
   updateStore,
   updateStoreStatus,
-} from "./store.service";
+} from "./store.service.js";
 
 const asString = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v ?? "");
 
@@ -25,6 +26,14 @@ export const getStoresHandler = asyncHandler(async (req: Request, res: Response)
 
 export const getStoreByIdHandler = asyncHandler(async (req: Request, res: Response) => {
   const store = await getStoreById(asString(req.params.id));
+  res.status(200).json(ok(store, "Store fetched successfully"));
+});
+
+export const getMyStoreHandler = asyncHandler(async (req: Request, res: Response) => {
+  const store = await getMyStore(
+    req.user!.id,
+    ((req.user as any)?.storeId?.toString?.() ?? (req.user as any)?.storeId ?? null) as string | null
+  );
   res.status(200).json(ok(store, "Store fetched successfully"));
 });
 

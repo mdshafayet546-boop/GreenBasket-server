@@ -1,8 +1,8 @@
 import { createServer } from "http";
-import { createApp } from "./app";
-import { connectDatabase, disconnectDatabase } from "./config/db";
-import { env } from "./config/env";
-import { initAuth } from "./config/auth";
+import { createApp } from "./app.js";
+import { connectDatabase, disconnectDatabase } from "./config/db.js";
+import { env } from "./config/env.js";
+import { initAuth } from "./config/auth.js";
 
 const startServer = async () => {
   await connectDatabase();

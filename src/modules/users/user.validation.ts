@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PASSWORD_POLICY_MESSAGE } from "../../utils/password";
+import { PASSWORD_POLICY_MESSAGE } from "../../utils/password.js";
 
 const passwordSchema = z
   .string()
@@ -14,6 +14,7 @@ export const registerSchema = z.object({
     role: z.enum(["customer", "store_manager"]).default("customer"),
     phone: z.string().trim().min(6).max(30).optional(),
     address: z.string().trim().min(3).max(300).optional(),
+    image: z.string().trim().url("Image must be a valid URL").optional(),
   }),
 });
 

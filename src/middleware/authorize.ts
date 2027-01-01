@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
-import { AppError } from "../utils/http";
-import { UserRole } from "../config/auth";
+import { AppError } from "../utils/http.js";
+import { UserRole } from "../config/auth.js";
 
 export const authorize = (...roles: UserRole[]) => {
   return (req: Request, _res: Response, next: NextFunction) => {

@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { authenticate } from "../../middleware/authenticate";
-import { authorize } from "../../middleware/authorize";
-import { validate } from "../../middleware/validate";
+import { authenticate } from "../../middleware/authenticate.js";
+import { authorize } from "../../middleware/authorize.js";
+import { validate } from "../../middleware/validate.js";
 import {
   cancelOrderHandler,
   createOrderHandler,
@@ -9,14 +9,14 @@ import {
   getMyOrdersHandler,
   getOrderByIdHandler,
   updateOrderStatusHandler,
-} from "./order.controller";
+} from "./order.controller.js";
 import {
   cancelOrderSchema,
   createOrderSchema,
   listOrdersQuerySchema,
   orderIdParamSchema,
   updateOrderStatusSchema,
-} from "./order.validation";
+} from "./order.validation.js";
 
 export const orderRouter = Router();
 

@@ -1,15 +1,15 @@
 import { Router } from "express";
-import { authenticate } from "../../middleware/authenticate";
-import { authorize } from "../../middleware/authorize";
-import { validate } from "../../middleware/validate";
+import { authenticate } from "../../middleware/authenticate.js";
+import { authorize } from "../../middleware/authorize.js";
+import { validate } from "../../middleware/validate.js";
 import {
   initiatePaymentHandler,
   paymentCancelHandler,
   paymentFailHandler,
   paymentIPNHandler,
   paymentSuccessHandler,
-} from "./payment.controller";
-import { initiatePaymentSchema } from "./payment.validation";
+} from "./payment.controller.js";
+import { initiatePaymentSchema } from "./payment.validation.js";
 
 export const paymentRouter = Router();
 

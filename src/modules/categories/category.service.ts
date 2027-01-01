@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
-import { AppError } from "../../utils/http";
-import { buildPaginationMeta, getPagination } from "../../utils/pagination";
-import { slugify } from "../../utils/slug";
-import { CategoryModel } from "./category.model";
+import { AppError } from "../../utils/http.js";
+import { buildPaginationMeta, getPagination } from "../../utils/pagination.js";
+import { slugify } from "../../utils/slug.js";
+import { CategoryModel } from "./category.model.js";
 
 const toObjectId = (id: string, label = "ID") => {
   if (!mongoose.Types.ObjectId.isValid(id)) throw new AppError(400, `Invalid ${label}`);

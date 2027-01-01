@@ -1,8 +1,8 @@
 import { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
 import { ZodError } from "zod";
-import { env } from "../config/env";
-import { AppError } from "../utils/http";
+import { env } from "../config/env.js";
+import { AppError } from "../utils/http.js";
 
 export const notFoundHandler = (req: Request, _res: Response, next: NextFunction) => {
   next(new AppError(404, `Route not found: ${req.method} ${req.originalUrl}`));

@@ -1,11 +1,11 @@
 import mongoose from "mongoose";
-import { AppError } from "../../utils/http";
-import { buildPaginationMeta, getPagination } from "../../utils/pagination";
-import { generateOrderNumber, generateTransactionId } from "../../utils/ids";
-import { CartModel } from "../cart/cart.model";
-import { ProductModel } from "../products/product.model";
-import { TransactionModel } from "../payments/transaction.model";
-import { OrderModel } from "./order.model";
+import { AppError } from "../../utils/http.js";
+import { buildPaginationMeta, getPagination } from "../../utils/pagination.js";
+import { generateOrderNumber, generateTransactionId } from "../../utils/ids.js";
+import { CartModel } from "../cart/cart.model.js";
+import { ProductModel } from "../products/product.model.js";
+import { TransactionModel } from "../payments/transaction.model.js";
+import { OrderModel } from "./order.model.js";
 
 const toObjectId = (id: string, label = "ID") => {
   if (!mongoose.Types.ObjectId.isValid(id)) {

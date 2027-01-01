@@ -1,7 +1,7 @@
 import { GoogleGenerativeAI, GoogleGenerativeAIFetchError } from "@google/generative-ai";
-import { env } from "../../config/env";
-import { AppError } from "../../utils/http";
-import { ProductModel } from "../products/product.model";
+import { env } from "../../config/env.js";
+import { AppError } from "../../utils/http.js";
+import { ProductModel } from "../products/product.model.js";
 
 const GEMINI_TIMEOUT_MS = 30_000;
 

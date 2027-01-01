@@ -1,8 +1,8 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { APIError } from "better-auth/api";
-import { env } from "./env";
-import { getMongoClient, getMongoDb } from "./db";
+import { env } from "./env.js";
+import { getMongoClient, getMongoDb } from "./db.js";
 
 export type UserRole = "admin" | "store_manager" | "customer";
 

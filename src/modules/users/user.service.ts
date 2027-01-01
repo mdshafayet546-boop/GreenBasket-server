@@ -1,9 +1,9 @@
 import mongoose from "mongoose";
 import { fromNodeHeaders } from "better-auth/node";
-import { getAuth } from "../../config/auth";
-import { AppError } from "../../utils/http";
-import { buildPaginationMeta, getPagination } from "../../utils/pagination";
-import { UserModel } from "./user.model";
+import { getAuth } from "../../config/auth.js";
+import { AppError } from "../../utils/http.js";
+import { buildPaginationMeta, getPagination } from "../../utils/pagination.js";
+import { UserModel } from "./user.model.js";
 
 type RegisterInput = {
   name: string;
@@ -12,6 +12,7 @@ type RegisterInput = {
   role: "customer" | "store_manager";
   phone?: string;
   address?: string;
+  image?: string;
 };
 
 type LoginInput = {
@@ -38,6 +39,7 @@ export const registerUser = async (input: RegisterInput, headers: Record<string,
         role: input.role,
         phone: input.phone,
         address: input.address,
+        ...(input.image ? { image: input.image } : {}),
       } as any,
       headers: fromNodeHeaders(headers as any),
       asResponse: true,

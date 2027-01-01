@@ -1,13 +1,13 @@
 import { Router } from "express";
-import { userRouter } from "../modules/users/user.routes";
-import { storeRouter } from "../modules/stores/store.routes";
-import { categoryRouter } from "../modules/categories/category.routes";
-import { productRouter } from "../modules/products/product.routes";
-import { cartRouter } from "../modules/cart/cart.routes";
-import { orderRouter } from "../modules/orders/order.routes";
-import { paymentRouter } from "../modules/payments/payment.routes";
-import { dashboardRouter } from "../modules/dashboard/dashboard.routes";
-import { aiRouter } from "../modules/ai/ai.routes";
+import { userRouter } from "../modules/users/user.routes.js";
+import { storeRouter } from "../modules/stores/store.routes.js";
+import { categoryRouter } from "../modules/categories/category.routes.js";
+import { productRouter } from "../modules/products/product.routes.js";
+import { cartRouter } from "../modules/cart/cart.routes.js";
+import { orderRouter } from "../modules/orders/order.routes.js";
+import { paymentRouter } from "../modules/payments/payment.routes.js";
+import { dashboardRouter } from "../modules/dashboard/dashboard.routes.js";
+import { aiRouter } from "../modules/ai/ai.routes.js";
 
 export const apiRouter = Router();
 

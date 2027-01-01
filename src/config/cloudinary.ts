@@ -1,5 +1,5 @@
 import { v2 as cloudinary } from "cloudinary";
-import { env } from "./env";
+import { env } from "./env.js";
 
 const isConfigured =
   Boolean(env.CLOUDINARY_CLOUD_NAME) &&

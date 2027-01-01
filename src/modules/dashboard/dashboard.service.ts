@@ -1,11 +1,11 @@
 import mongoose from "mongoose";
-import { AppError } from "../../utils/http";
-import { buildPaginationMeta, getPagination } from "../../utils/pagination";
-import { UserModel } from "../users/user.model";
-import { StoreModel } from "../stores/store.model";
-import { ProductModel } from "../products/product.model";
-import { OrderModel } from "../orders/order.model";
-import { TransactionModel } from "../payments/transaction.model";
+import { AppError } from "../../utils/http.js";
+import { buildPaginationMeta, getPagination } from "../../utils/pagination.js";
+import { UserModel } from "../users/user.model.js";
+import { StoreModel } from "../stores/store.model.js";
+import { ProductModel } from "../products/product.model.js";
+import { OrderModel } from "../orders/order.model.js";
+import { TransactionModel } from "../payments/transaction.model.js";
 
 const toObjectId = (id: string, label = "ID") => {
   if (!mongoose.Types.ObjectId.isValid(id)) throw new AppError(400, `Invalid ${label}`);

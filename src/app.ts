@@ -1,20 +1,26 @@
 import cors from "cors";
 import express from "express";
-import helmet from "helmet";
+import * as helmet from "helmet";
 import { toNodeHandler } from "better-auth/node";
-import { env } from "./config/env";
-import { getAuth } from "./config/auth";
-import { apiLimiter } from "./middleware/rateLimiters";
-import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
-import { apiRouter } from "./routes";
+import { env } from "./config/env.js";
+import { getAuth } from "./config/auth.js";
+import { apiLimiter } from "./middleware/rateLimiters.js";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { apiRouter } from "./routes/index.js";
 
 export const createApp = () => {
   const app = express();
 
   app.set("trust proxy", 1);
 
+  // Helmet 8 ESM/CJS type declarations resolve inconsistently across TS build environments (Vercel).
+  // Use the runtime default export with an explicit callable type (no `any`).
+  const helmetMiddleware = helmet.default as unknown as (options?: {
+    crossOriginResourcePolicy?: { policy: "cross-origin" | "same-origin" | "same-site" };
+  }) => express.RequestHandler;
+
   app.use(
-    helmet({
+    helmetMiddleware({
       crossOriginResourcePolicy: { policy: "cross-origin" },
     })
   );

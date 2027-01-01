@@ -1,5 +1,5 @@
-import { cloudinary, isCloudinaryConfigured } from "../config/cloudinary";
-import { AppError } from "./http";
+import { cloudinary, isCloudinaryConfigured } from "../config/cloudinary.js";
+import { AppError } from "./http.js";
 
 export const uploadImageBuffer = async (
   buffer: Buffer,

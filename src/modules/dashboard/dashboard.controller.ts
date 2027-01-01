@@ -1,12 +1,12 @@
 import { Request, Response } from "express";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { ok } from "../../utils/http";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { ok } from "../../utils/http.js";
 import {
   getAdminDashboardStats,
   getAdminTransactions,
   getCustomerDashboardStats,
   getManagerDashboardStats,
-} from "./dashboard.service";
+} from "./dashboard.service.js";
 
 export const adminStatsHandler = asyncHandler(async (_req: Request, res: Response) => {
   const stats = await getAdminDashboardStats();

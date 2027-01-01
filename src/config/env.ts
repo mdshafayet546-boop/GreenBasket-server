@@ -3,6 +3,12 @@ import { z } from "zod";
 
 dotenv.config();
 
+const resolveNodeEnv = () => {
+  // Vercel production deployments must report production even if NODE_ENV is misconfigured.
+  if (process.env.VERCEL_ENV === "production") return "production";
+  return process.env.NODE_ENV;
+};
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(5000),
@@ -37,7 +43,10 @@ const envSchema = z.object({
   CORS_ORIGINS: z.string().optional().default("http://localhost:3000"),
 });
 
-const parsed = envSchema.safeParse(process.env);
+const parsed = envSchema.safeParse({
+  ...process.env,
+  NODE_ENV: resolveNodeEnv(),
+});
 
 if (!parsed.success) {
   const issues = parsed.error.issues

@@ -1,21 +1,54 @@
 import mongoose from "mongoose";
-import { env } from "./env";
+import { env } from "./env.js";
 
-let isConnected = false;
+type MongooseCache = {
+  conn: typeof mongoose | null;
+  promise: Promise<typeof mongoose> | null;
+};
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __mongooseCache: MongooseCache | undefined;
+}
+
+const globalCache = globalThis as typeof globalThis & {
+  __mongooseCache?: MongooseCache;
+};
+
+const cache: MongooseCache = globalCache.__mongooseCache ?? {
+  conn: null,
+  promise: null,
+};
+
+globalCache.__mongooseCache = cache;
 
 export const connectDatabase = async (): Promise<typeof mongoose> => {
-  if (isConnected && mongoose.connection.readyState === 1) {
-    return mongoose;
+  if (cache.conn && mongoose.connection.readyState === 1) {
+    return cache.conn;
   }
 
-  mongoose.set("strictQuery", true);
+  if (!cache.promise) {
+    mongoose.set("strictQuery", true);
 
-  await mongoose.connect(env.MONGODB_URI, {
-    autoIndex: env.NODE_ENV !== "production",
-  });
+    cache.promise = mongoose
+      .connect(env.MONGODB_URI, {
+        autoIndex: env.NODE_ENV !== "production",
+        // Keep the pool small for serverless while allowing bursty traffic.
+        maxPoolSize: 10,
+        serverSelectionTimeoutMS: 5000,
+      })
+      .then((conn) => {
+        cache.conn = conn;
+        return conn;
+      })
+      .catch((error) => {
+        cache.promise = null;
+        cache.conn = null;
+        throw error;
+      });
+  }
 
-  isConnected = true;
-  return mongoose;
+  return cache.promise;
 };
 
 export const getMongoClient = () => {
@@ -34,6 +67,7 @@ export const getMongoDb = () => {
 export const disconnectDatabase = async (): Promise<void> => {
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect();
-    isConnected = false;
+    cache.conn = null;
+    cache.promise = null;
   }
 };

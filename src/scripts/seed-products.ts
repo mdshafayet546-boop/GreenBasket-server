@@ -1,10 +1,10 @@
 import "dotenv/config";
 import mongoose from "mongoose";
-import { env } from "../config/env";
-import { CategoryModel } from "../modules/categories/category.model";
-import { ProductModel } from "../modules/products/product.model";
-import { StoreModel } from "../modules/stores/store.model";
-import { UserModel } from "../modules/users/user.model";
+import { env } from "../config/env.js";
+import { CategoryModel } from "../modules/categories/category.model.js";
+import { ProductModel } from "../modules/products/product.model.js";
+import { StoreModel } from "../modules/stores/store.model.js";
+import { UserModel } from "../modules/users/user.model.js";
 
 type SeedProduct = {
   name: string;

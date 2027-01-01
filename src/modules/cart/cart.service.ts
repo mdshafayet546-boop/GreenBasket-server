@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
-import { AppError } from "../../utils/http";
-import { ProductModel } from "../products/product.model";
-import { CartModel } from "./cart.model";
+import { AppError } from "../../utils/http.js";
+import { ProductModel } from "../products/product.model.js";
+import { CartModel } from "./cart.model.js";
 
 const toObjectId = (id: string, label = "ID") => {
   if (!mongoose.Types.ObjectId.isValid(id)) throw new AppError(400, `Invalid ${label}`);

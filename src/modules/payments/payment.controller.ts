@@ -1,14 +1,14 @@
 import { Request, Response } from "express";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { ok } from "../../utils/http";
-import { env } from "../../config/env";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { ok } from "../../utils/http.js";
+import { env } from "../../config/env.js";
 import {
   handleSSLCommerzCancel,
   handleSSLCommerzFail,
   handleSSLCommerzIPN,
   handleSSLCommerzSuccess,
   initiateSSLCommerzPayment,
-} from "./payment.service";
+} from "./payment.service.js";
 
 const redirectOrJson = (req: Request, res: Response, status: "success" | "fail" | "cancel", data: any) => {
   const accept = String(req.headers.accept || "");
@@ -21,9 +21,13 @@ const redirectOrJson = (req: Request, res: Response, status: "success" | "fail" 
   const clientUrl = env.CLIENT_URL || "http://localhost:3000";
   const orderId = data?.order?._id?.toString?.() || data?.order?._id || "";
   const tranId = data?.transaction?.tranId || "";
+  const statusPathMap: Record<typeof status, string> = {
+    success: "/payment/success",
+    fail: "/payment/fail",
+    cancel: "/payment/cancel",
+  };
   const url = new URL(clientUrl);
-  url.pathname = "/payment/result";
-  url.searchParams.set("status", status);
+  url.pathname = statusPathMap[status];
   if (orderId) url.searchParams.set("orderId", String(orderId));
   if (tranId) url.searchParams.set("tranId", String(tranId));
   return res.redirect(url.toString());

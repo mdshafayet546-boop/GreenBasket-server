@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { authenticate } from "../../middleware/authenticate";
-import { authorize } from "../../middleware/authorize";
-import { validate } from "../../middleware/validate";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { authenticate } from "../../middleware/authenticate.js";
+import { authorize } from "../../middleware/authorize.js";
+import { validate } from "../../middleware/validate.js";
 import {
   activateManager,
   deactivateManager,
@@ -12,14 +12,14 @@ import {
   me,
   register,
   updateMe,
-} from "./user.controller";
+} from "./user.controller.js";
 import {
   listUsersQuerySchema,
   loginSchema,
   registerSchema,
   updateProfileSchema,
   userIdParamSchema,
-} from "./user.validation";
+} from "./user.validation.js";
 
 export const userRouter = Router();
 

@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { fromNodeHeaders } from "better-auth/node";
-import { getAuth } from "../config/auth";
-import { AppError } from "../utils/http";
+import { getAuth } from "../config/auth.js";
+import { AppError } from "../utils/http.js";
 
 export const authenticate = async (
   req: Request,

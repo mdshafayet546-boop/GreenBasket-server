@@ -1,14 +1,14 @@
 import { Router } from "express";
 import { z } from "zod";
-import { authenticate } from "../../middleware/authenticate";
-import { authorize } from "../../middleware/authorize";
-import { validate } from "../../middleware/validate";
+import { authenticate } from "../../middleware/authenticate.js";
+import { authorize } from "../../middleware/authorize.js";
+import { validate } from "../../middleware/validate.js";
 import {
   adminStatsHandler,
   adminTransactionsHandler,
   customerStatsHandler,
   managerStatsHandler,
-} from "./dashboard.controller";
+} from "./dashboard.controller.js";
 
 export const dashboardRouter = Router();
 

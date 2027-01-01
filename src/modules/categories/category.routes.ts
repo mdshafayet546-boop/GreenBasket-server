@@ -1,20 +1,20 @@
 import { Router } from "express";
-import { authenticate } from "../../middleware/authenticate";
-import { authorize } from "../../middleware/authorize";
-import { validate } from "../../middleware/validate";
+import { authenticate } from "../../middleware/authenticate.js";
+import { authorize } from "../../middleware/authorize.js";
+import { validate } from "../../middleware/validate.js";
 import {
   createCategoryHandler,
   deleteCategoryHandler,
   getCategoriesHandler,
   getCategoryByIdHandler,
   updateCategoryHandler,
-} from "./category.controller";
+} from "./category.controller.js";
 import {
   categoryIdParamSchema,
   createCategorySchema,
   listCategoriesQuerySchema,
   updateCategorySchema,
-} from "./category.validation";
+} from "./category.validation.js";
 
 export const categoryRouter = Router();
 

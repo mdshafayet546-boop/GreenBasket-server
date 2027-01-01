@@ -1,14 +1,14 @@
 import { Request, Response } from "express";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { ok } from "../../utils/http";
-import { uploadImageBuffer } from "../../utils/cloudinaryUpload";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { ok } from "../../utils/http.js";
+import { uploadImageBuffer } from "../../utils/cloudinaryUpload.js";
 import {
   createProduct,
   deleteProduct,
   getProductById,
   listProducts,
   updateProduct,
-} from "./product.service";
+} from "./product.service.js";
 
 const asString = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v ?? "");
 
@@ -38,6 +38,23 @@ export const createProductHandler = asyncHandler(async (req: Request, res: Respo
 export const getProductsHandler = asyncHandler(async (req: Request, res: Response) => {
   const result = await listProducts(req.query as any);
   res.status(200).json(ok(result, "Products fetched successfully"));
+});
+
+export const getMyStoreProductsHandler = asyncHandler(async (req: Request, res: Response) => {
+  const storeId = ((req.user as any)?.storeId?.toString?.() ?? (req.user as any)?.storeId ?? null) as string | null;
+  if (!storeId) {
+    return res.status(200).json({ ...ok([], "No store assigned to this manager account"), meta: { total: 0, page: 1, limit: 20, totalPages: 1 } });
+  }
+
+  const result = await listProducts({
+    ...(req.query as Record<string, unknown>),
+    storeId,
+  });
+
+  res.status(200).json({
+    ...ok(result.items, "Store products fetched successfully"),
+    meta: result.meta,
+  });
 });
 
 export const getProductByIdHandler = asyncHandler(async (req: Request, res: Response) => {

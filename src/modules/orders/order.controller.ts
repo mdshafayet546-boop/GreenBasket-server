@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
-import { asyncHandler } from "../../utils/asyncHandler";
-import { ok } from "../../utils/http";
+import { asyncHandler } from "../../utils/asyncHandler.js";
+import { ok } from "../../utils/http.js";
 import {
   cancelOrder,
   createOrder,
@@ -8,7 +8,7 @@ import {
   getMyOrders,
   getOrderById,
   updateOrderStatus,
-} from "./order.service";
+} from "./order.service.js";
 
 const asString = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v ?? "");
 const actor = (req: Request) => ({

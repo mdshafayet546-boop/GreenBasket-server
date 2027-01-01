@@ -1,16 +1,17 @@
 import { Router } from "express";
-import { authenticate } from "../../middleware/authenticate";
-import { authorize } from "../../middleware/authorize";
-import { validate } from "../../middleware/validate";
+import { authenticate } from "../../middleware/authenticate.js";
+import { authorize } from "../../middleware/authorize.js";
+import { validate } from "../../middleware/validate.js";
 import {
   assignManagerHandler,
   createStoreHandler,
   deleteStoreHandler,
+  getMyStoreHandler,
   getStoreByIdHandler,
   getStoresHandler,
   updateStoreHandler,
   updateStoreStatusHandler,
-} from "./store.controller";
+} from "./store.controller.js";
 import {
   assignManagerSchema,
   createStoreSchema,
@@ -18,11 +19,12 @@ import {
   storeIdParamSchema,
   updateStoreSchema,
   updateStoreStatusSchema,
-} from "./store.validation";
+} from "./store.validation.js";
 
 export const storeRouter = Router();
 
 storeRouter.get("/", validate(listStoresQuerySchema), getStoresHandler);
+storeRouter.get("/my-store", authenticate, authorize("store_manager"), getMyStoreHandler);
 storeRouter.get("/:id", validate(storeIdParamSchema), getStoreByIdHandler);
 
 storeRouter.post("/", authenticate, authorize("admin"), validate(createStoreSchema), createStoreHandler);
